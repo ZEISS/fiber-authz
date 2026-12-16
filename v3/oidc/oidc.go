@@ -280,7 +280,7 @@ func (f *FederatedAuthenticator) Authenticate(rawToken string) (*OidcAuthClaim, 
 		}
 	}
 
-	var subject = ""
+	subject := ""
 	if subjectClaim, ok := claims["sub"]; ok {
 		if subject, ok = subjectClaim.(string); !ok {
 			return nil, ErrInvalidClaims

@@ -12,13 +12,16 @@ require (
 	github.com/hashicorp/go-retryablehttp v0.7.8
 	github.com/zeiss/gorm-seed v0.1.3
 	github.com/zeiss/pkg v0.2.4
+	gorm.io/datatypes v1.2.7
 	gorm.io/gorm v1.31.2
 )
 
 require (
+	filippo.io/edwards25519 v1.1.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
 	github.com/go-playground/locales v0.14.2 // indirect
 	github.com/go-playground/universal-translator v0.18.2 // indirect
+	github.com/go-sql-driver/mysql v1.8.1 // indirect
 	github.com/gofiber/schema v1.9.5 // indirect
 	github.com/gofiber/utils/v2 v2.6.5 // indirect
 	github.com/hashicorp/go-cleanhttp v0.5.2 // indirect
@@ -40,5 +43,5 @@ require (
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
-	golang.org/x/tools v0.53.0 // indirect
+	gorm.io/driver/mysql v1.5.6 // indirect
 )

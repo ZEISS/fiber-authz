@@ -214,9 +214,7 @@ func (p *Permission) Validate() error {
 	return validate.Struct(p)
 }
 
-var (
-	_ authz.Checker = (*SBAC)(nil)
-)
+var _ authz.Checker = (*SBAC)(nil)
 
 // SBAC is a struct that implements the authz.Checker interface.
 type SBAC struct {
