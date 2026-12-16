@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	testutil "github.com/zeiss/fiber-authz/testutils"
 	"github.com/zeiss/fiber-authz/v3/policies"
+	testutil "github.com/zeiss/fiber-authz/v3/testutils"
 )
 
 func TestCreatePolicy(t *testing.T) {
