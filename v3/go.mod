@@ -16,7 +16,7 @@ require (
 	github.com/zeiss/gorm-seed v0.1.3
 	github.com/zeiss/pkg v0.2.4
 	gorm.io/datatypes v1.2.7
-	gorm.io/driver/postgres v1.6.0
+	gorm.io/driver/postgres v1.6.3
 	gorm.io/gorm v1.31.2
 )
 
