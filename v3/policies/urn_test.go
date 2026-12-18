@@ -16,37 +16,79 @@ func TestURNString(t *testing.T) {
 		urn  policies.URN
 		want string
 	}{
-		{name: "zero value", want: "::"},
+		{
+			name: "zero value",
+			urn:  policies.URN{},
+			want: "urn::::",
+		},
 		{
 			name: "normalizes namespace and identifier only",
-			urn:  policies.URN{Namespace: "URN", NID: "GIT", NSS: "Core-API:Main.go"},
-			want: "urn:git:Core-API:Main.go",
+			urn: policies.URN{
+				Namespace:  "urn",
+				NID:        "oidc",
+				NSS:        "github",
+				RComponent: "repo",
+				QComponent: "octo-org",
+				PComponent: "octo-repo:environment:prod",
+			},
+			want: "urn:oidc:github:repo:octo-org/octo-repo:environment:prod",
 		},
 		{
-			name: "resource component",
-			urn:  policies.URN{Namespace: "urn", NID: "git", NSS: "repo", RComponent: "branch=Main"},
-			want: "urn:git:repo?+branch=Main",
-		},
-		{
-			name: "query component",
-			urn:  policies.URN{Namespace: "urn", NID: "git", NSS: "repo", QComponent: "format=Raw"},
-			want: "urn:git:repo?=format=Raw",
-		},
-		{
-			name: "fragment component",
-			urn:  policies.URN{Namespace: "urn", NID: "git", NSS: "repo", FComponent: "L42"},
-			want: "urn:git:repo#L42",
-		},
-		{
-			name: "all components in order",
-			urn:  policies.URN{Namespace: "urn", NID: "git", NSS: "repo", RComponent: "branch=Main", QComponent: "format=Raw", FComponent: "L42"},
-			want: "urn:git:repo?+branch=Main?=format=Raw#L42",
+			name: "without pcomponent",
+			urn: policies.URN{
+				Namespace:  "urn",
+				NID:        "oidc",
+				NSS:        "github",
+				RComponent: "repo",
+				QComponent: "octo-org",
+			},
+			want: "urn:oidc:github:repo:octo-org",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			require.Equal(t, tt.want, tt.urn.String())
+		})
+	}
+}
+
+func TestURNToSqlLike(t *testing.T) {
+	tests := []struct {
+		name string
+		urn  policies.URN
+		want string
+	}{
+		{
+			name: "zero value",
+			urn:  policies.URN{},
+			want: "urn::::",
+		},
+		{
+			name: "preserves case and empty components",
+			urn: policies.URN{
+				Namespace: "urn",
+				NID:       "oidc",
+				NSS:       "github",
+			},
+			want: "urn:oidc:github::",
+		},
+		{
+			name: "joins wildcard components",
+			urn: policies.URN{
+				Namespace:  "urn",
+				NID:        "*",
+				NSS:        "*",
+				RComponent: "*",
+				QComponent: "*",
+			},
+			want: strings.Join([]string{"urn", "%", "%", "%", "%"}, ":"),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, tt.urn.ToSqlLike())
 		})
 	}
 }
@@ -88,7 +130,7 @@ func TestURNMatch(t *testing.T) {
 		{"specific string", func(u *policies.URN, s string) { u.NSS = s }},
 		{"resource", func(u *policies.URN, s string) { u.RComponent = s }},
 		{"query", func(u *policies.URN, s string) { u.QComponent = s }},
-		{"fragment", func(u *policies.URN, s string) { u.FComponent = s }},
+		{"fragment", func(u *policies.URN, s string) { u.PComponent = s }},
 	}
 	for _, field := range fields {
 		t.Run(field.name, func(t *testing.T) {
@@ -112,7 +154,7 @@ func TestURNMatch(t *testing.T) {
 }
 
 func TestURNExactMatch(t *testing.T) {
-	value := policies.URN{Namespace: "urn", NID: "git", NSS: "repo", RComponent: "branch=main", QComponent: "format=raw", FComponent: "L42"}
+	value := policies.URN{Namespace: "urn", NID: "git", NSS: "repo", RComponent: "branch=main", QComponent: "format=raw", PComponent: "L42"}
 	require.True(t, value.ExactMatch(&value))
 
 	tests := []struct {
@@ -124,7 +166,7 @@ func TestURNExactMatch(t *testing.T) {
 		{"specific string", func(u *policies.URN) { u.NSS = "other" }},
 		{"resource", func(u *policies.URN) { u.RComponent = "branch=other" }},
 		{"query", func(u *policies.URN) { u.QComponent = "format=other" }},
-		{"fragment", func(u *policies.URN) { u.FComponent = "L43" }},
+		{"fragment", func(u *policies.URN) { u.PComponent = "L43" }},
 		{"wildcards are literal", func(u *policies.URN) { u.NSS = "*" }},
 	}
 	for _, tt := range tests {
@@ -137,17 +179,38 @@ func TestURNExactMatch(t *testing.T) {
 }
 
 func TestURNByte(t *testing.T) {
-	u := policies.URN{Namespace: "URN", NID: "GIT", NSS: "文件", RComponent: "branch=Main", QComponent: "format=raw", FComponent: "L42"}
-	require.Equal(t, []byte("urn:git:文件?+branch=Main?=format=raw#L42"), u.Byte())
+	u := policies.URN{
+		Namespace:  "urn",
+		NID:        "oidc",
+		NSS:        "github",
+		RComponent: "repo",
+		QComponent: "octo-org",
+		PComponent: "octo-cat:environment:development",
+	}
+	require.Equal(t, []byte("urn:oidc:github:repo:octo-org/octo-cat:environment:development"), u.Byte())
 }
 
 func TestURNBase64(t *testing.T) {
-	u := policies.URN{Namespace: "URN", NID: "GIT", NSS: "repo"}
-	require.Equal(t, "dXJuOmdpdDpyZXBv", u.Base64())
+	u := policies.URN{
+		Namespace:  "urn",
+		NID:        "oidc",
+		NSS:        "github",
+		RComponent: "repo",
+		QComponent: "octo-org",
+		PComponent: "octo-cat:environment:development",
+	}
+	require.Equal(t, "dXJuOm9pZGM6Z2l0aHViOnJlcG86b2N0by1vcmcvb2N0by1jYXQ6ZW52aXJvbm1lbnQ6ZGV2ZWxvcG1lbnQ=", u.Base64())
 }
 
 func TestURNNew(t *testing.T) {
-	valid := policies.URN{Namespace: "URN", NID: "Git123", NSS: "Repo", RComponent: "branch=Main", QComponent: "format=Raw", FComponent: "L42"}
+	valid := policies.URN{
+		Namespace:  "urn",
+		NID:        "oidc",
+		NSS:        "github",
+		RComponent: "repo",
+		QComponent: "octo-org",
+		PComponent: "octo-cat:environment:development",
+	}
 	tests := []struct {
 		name    string
 		value   policies.URN
@@ -155,7 +218,7 @@ func TestURNNew(t *testing.T) {
 	}{
 		{name: "preserves all fields", value: valid},
 		{name: "optional components", value: policies.URN{Namespace: "urn", NID: "git"}},
-		{name: "maximum lengths", value: policies.URN{Namespace: "urn", NID: strings.Repeat("a", 256), NSS: strings.Repeat("b", 256), RComponent: strings.Repeat("c", 256), QComponent: strings.Repeat("d", 256), FComponent: strings.Repeat("e", 256)}},
+		{name: "maximum lengths", value: policies.URN{Namespace: "urn", NID: strings.Repeat("a", 256), NSS: strings.Repeat("b", 256), RComponent: strings.Repeat("c", 256), QComponent: strings.Repeat("d", 256), PComponent: strings.Repeat("e", 256)}},
 		{name: "namespace required", value: policies.URN{NID: "git"}, invalid: true},
 		{name: "identifier required by alphanum", value: policies.URN{Namespace: "urn"}, invalid: true},
 		{name: "identifier must be alphanumeric", value: policies.URN{Namespace: "urn", NID: "not-valid"}, invalid: true},
@@ -173,7 +236,7 @@ func TestURNNew(t *testing.T) {
 		case "query":
 			value.QComponent = long
 		case "fragment":
-			value.FComponent = long
+			value.PComponent = long
 		}
 		tests = append(tests, struct {
 			name    string
@@ -185,7 +248,7 @@ func TestURNNew(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			u := tt.value
-			got, err := policies.New(u.Namespace, u.NID, u.NSS, u.RComponent, u.QComponent, u.FComponent)
+			got, err := policies.New(u.Namespace, u.NID, u.NSS, u.RComponent, u.QComponent, u.PComponent)
 			if tt.invalid {
 				var validationErrors validator.ValidationErrors
 				require.ErrorAs(t, err, &validationErrors)
@@ -203,7 +266,7 @@ func TestURNMust(t *testing.T) {
 	require.NotPanics(t, func() {
 		got = policies.Must("urn", "git", "repo", "branch=main", "format=raw", "L42")
 	})
-	require.Equal(t, &policies.URN{Namespace: "urn", NID: "git", NSS: "repo", RComponent: "branch=main", QComponent: "format=raw", FComponent: "L42"}, got)
+	require.Equal(t, &policies.URN{Namespace: "urn", NID: "git", NSS: "repo", RComponent: "branch=main", QComponent: "format=raw", PComponent: "L42"}, got)
 	require.Panics(t, func() { policies.Must("", "git", "repo", "", "", "") })
 }
 
@@ -213,13 +276,77 @@ func TestURNParse(t *testing.T) {
 		input string
 		want  policies.URN
 	}{
-		{"six segments", "urn:git:repo:branch=main:format=raw:l42", policies.URN{Namespace: "urn", NID: "git", NSS: "repo", RComponent: "branch=main", QComponent: "format=raw", FComponent: "l42"}},
-		{"normalizes case and whitespace", " \tURN:GIT:Repo:Branch=Main:Format=Raw:L42\n", policies.URN{Namespace: "urn", NID: "git", NSS: "repo", RComponent: "branch=main", QComponent: "format=raw", FComponent: "l42"}},
-		{"global wildcard", " * ", policies.URN{Namespace: "*", NID: "*", NSS: "*", RComponent: "*", QComponent: "*", FComponent: "*"}},
-		{"empty segments become wildcards", ":git::::", policies.URN{Namespace: "*", NID: "git", NSS: "*", RComponent: "*", QComponent: "*", FComponent: "*"}},
-		{"explicit component wildcards", "urn:git:*:*:*:*", policies.URN{Namespace: "urn", NID: "git", NSS: "*", RComponent: "*", QComponent: "*", FComponent: "*"}},
-		{"extra colons remain in fragment", "urn:git:repo:r:q:f:extra", policies.URN{Namespace: "urn", NID: "git", NSS: "repo", RComponent: "r", QComponent: "q", FComponent: "f:extra"}},
+		{
+			"six segments",
+			"urn:oidc:github:repo:octo-org/octo-cat:environment:development",
+			policies.URN{
+				Namespace:  "urn",
+				NID:        "oidc",
+				NSS:        "github",
+				RComponent: "repo",
+				QComponent: "octo-org",
+				PComponent: "octo-cat:environment:development",
+			},
+		},
+		{
+			"normalizes case and whitespace",
+			" \tURN:OIDC:Github:Repo:Octo-Org/octo-cat:environment:development\n",
+			policies.URN{
+				Namespace:  "urn",
+				NID:        "oidc",
+				NSS:        "github",
+				RComponent: "repo",
+				QComponent: "octo-org",
+				PComponent: "octo-cat:environment:development",
+			},
+		},
+		{
+			"global wildcard",
+			" * ",
+			policies.URN{
+				Namespace:  "*",
+				NID:        "*",
+				NSS:        "*",
+				RComponent: "*",
+				QComponent: "*",
+			},
+		},
+		{
+			"empty segments become wildcards",
+			":oidc:github:repo:",
+			policies.URN{
+				Namespace:  "*",
+				NID:        "oidc",
+				NSS:        "github",
+				RComponent: "repo",
+				QComponent: "*",
+			},
+		},
+		{
+			"explicit component wildcards",
+			"urn:oidc:*:*:*",
+			policies.URN{
+				Namespace:  "urn",
+				NID:        "oidc",
+				NSS:        "*",
+				RComponent: "*",
+				QComponent: "*",
+			},
+		},
+		{
+			"extra colons remain in fragment",
+			"urn:oidc:github:r:q:f:extra",
+			policies.URN{
+				Namespace:  "urn",
+				NID:        "oidc",
+				NSS:        "github",
+				RComponent: "r",
+				QComponent: "q:f:extra",
+				PComponent: "",
+			},
+		},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := policies.Parse(tt.input)
@@ -248,27 +375,27 @@ func TestURNParse(t *testing.T) {
 
 func TestURNMustParse(t *testing.T) {
 	var got *policies.URN
-	require.NotPanics(t, func() { got = policies.MustParse("urn:git:repo:r:q:f") })
-	require.Equal(t, &policies.URN{Namespace: "urn", NID: "git", NSS: "repo", RComponent: "r", QComponent: "q", FComponent: "f"}, got)
+	require.NotPanics(t, func() { got = policies.MustParse("urn:oidc:github:repo:q:f") })
+	require.Equal(t, &policies.URN{Namespace: "urn", NID: "oidc", NSS: "github", RComponent: "repo", QComponent: "q:f", PComponent: ""}, got)
 	require.PanicsWithValue(t, policies.ErrorInvalid, func() { policies.MustParse("invalid") })
 	require.Panics(t, func() { policies.MustParse("urn:not-valid:repo:r:q:f") })
 }
 
 func TestURNParseBase64(t *testing.T) {
 	t.Run("valid encoded URN", func(t *testing.T) {
-		encoded := base64.StdEncoding.EncodeToString([]byte("urn:git:repo:r:q:f"))
+		encoded := base64.StdEncoding.EncodeToString([]byte("urn:odic:github:repo:octo-org/octo-repo"))
 		got, err := policies.ParseBase64(encoded)
 		require.NoError(t, err)
-		require.Equal(t, &policies.URN{Namespace: "urn", NID: "git", NSS: "repo", RComponent: "r", QComponent: "q", FComponent: "f"}, got)
+		require.Equal(t, &policies.URN{Namespace: "urn", NID: "odic", NSS: "github", RComponent: "repo", QComponent: "octo-org", PComponent: "octo-repo"}, got)
 	})
 
 	t.Run("wildcard round trip", func(t *testing.T) {
-		u := policies.URN{Namespace: "*", NID: "git", NSS: "*", RComponent: "*", QComponent: "*", FComponent: "*"}
+		u := policies.URN{Namespace: "urn", NID: "odic", NSS: "github", RComponent: "repo", QComponent: "octo-org", PComponent: "octo-repo"}
 		encoded := base64.StdEncoding.EncodeToString([]byte("*"))
 		got, err := policies.ParseBase64(encoded)
 		require.NoError(t, err)
 		require.True(t, u.Match(got))
-		require.Equal(t, &policies.URN{Namespace: "*", NID: "*", NSS: "*", RComponent: "*", QComponent: "*", FComponent: "*"}, got)
+		require.Equal(t, &policies.URN{Namespace: "*", NID: "*", NSS: "*", RComponent: "*", QComponent: "*"}, got)
 	})
 
 	t.Run("invalid base64", func(t *testing.T) {
@@ -287,7 +414,7 @@ func TestURNParseBase64(t *testing.T) {
 	}
 
 	t.Run("invalid decoded fields", func(t *testing.T) {
-		got, err := policies.ParseBase64(base64.StdEncoding.EncodeToString([]byte("urn:not-valid:repo:r:q:f")))
+		got, err := policies.ParseBase64(base64.StdEncoding.EncodeToString([]byte("urn:not-valid:repo:r:q/f")))
 		var validationErrors validator.ValidationErrors
 		require.ErrorAs(t, err, &validationErrors)
 		require.Nil(t, got)

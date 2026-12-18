@@ -28,11 +28,11 @@ type Policy struct {
 	// e.g., Principal: "urn:github:repo:acme-corp:*"
 	// e.g., Action:    "urn:board:action:board:*"
 	// e.g., Resource:  "urn:board:document:folder-a/*"
-	Principal string `gorm:"type:varchar(255);not null;index" validate:"required,urn_"`
+	Principal URN `gorm:"type:varchar(255);not null;index" validate:"required,urn_"`
 	// Action is the action URN this policy applies to.
-	Action string `gorm:"type:varchar(255);not null;index"`
+	Action string `gorm:"type:varchar(255);not null;index" validate:"required,urn_"`
 	// Resource is the resource URN this policy applies to.
-	Resource string `gorm:"type:varchar(255);not null;index"`
+	Resource URN `gorm:"type:varchar(255);not null;index" validate:"required,urn_"`
 
 	// SQL-ready patterns (e.g., '*' converted to '%') for fast DB filtering
 	PrincipalPattern string `gorm:"type:varchar(255);not null;index"`
@@ -53,14 +53,14 @@ type Policy struct {
 }
 
 // NewPolicy creates a new policy with the given effect, principal, action, and resource.
-func NewPolicy(effect, principal, action, resource string) *Policy {
+func NewPolicy(principal URN, resource URN, action string, effect string) *Policy {
 	return &Policy{
+		Action:           action,
+		ActionPattern:    action,
 		Effect:           effect,
 		Principal:        principal,
-		Action:           action,
+		PrincipalPattern: principal.ToSqlLike(),
 		Resource:         resource,
-		PrincipalPattern: principal,
-		ActionPattern:    action,
-		ResourcePattern:  resource,
+		ResourcePattern:  resource.ToSqlLike(),
 	}
 }
