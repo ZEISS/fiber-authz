@@ -28,11 +28,11 @@ type Policy struct {
 	// e.g., Principal: "urn:github:repo:acme-corp:*"
 	// e.g., Action:    "urn:board:action:board:*"
 	// e.g., Resource:  "urn:board:document:folder-a/*"
-	Principal URN `gorm:"type:varchar(255);not null;index" validate:"required,urn_"`
+	Principal URN `gorm:"type:varchar(255);not null;index" validate:"required"`
 	// Action is the action URN this policy applies to.
-	Action string `gorm:"type:varchar(255);not null;index" validate:"required,urn_"`
+	Action string `gorm:"type:varchar(255);not null;index" validate:"required"`
 	// Resource is the resource URN this policy applies to.
-	Resource URN `gorm:"type:varchar(255);not null;index" validate:"required,urn_"`
+	Resource URN `gorm:"type:varchar(255);not null;index" validate:"required"`
 
 	// SQL-ready patterns (e.g., '*' converted to '%') for fast DB filtering
 	PrincipalPattern string `gorm:"type:varchar(255);not null;index"`

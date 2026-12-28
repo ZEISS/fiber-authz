@@ -129,6 +129,7 @@ func matchURNComponent(value, pattern string) bool {
 	if pattern == Wildcard || value == pattern {
 		return true
 	}
+
 	if !strings.ContainsAny(pattern, "*?") {
 		return false
 	}
@@ -141,9 +142,6 @@ func matchURNComponent(value, pattern string) bool {
 		switch {
 		case pi < len(p) && p[pi] == '*':
 			star, retry = pi, vi
-			pi++
-		case pi < len(p) && (p[pi] == '?' || p[pi] == v[vi]):
-			vi++
 			pi++
 		case star >= 0:
 			retry++

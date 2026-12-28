@@ -229,7 +229,7 @@ var DefaultChecks = []CheckFunc{}
 type Opt func(*SBAC)
 
 // CheckFunc is a function that checks the given context of the request.
-type CheckFunc func(ctx context.Context, principal authz.Principal, object authz.Object, action authz.Action) (bool, error)
+type CheckFunc func(ctx context.Context, principal, object, action string) (bool, error)
 
 // WithChecks returns an option that sets the post-check functions for the SBAC authz checker.
 func WithChecks(checks ...CheckFunc) Opt {
@@ -253,7 +253,7 @@ func NewSBAC(db *gorm.DB, opts ...Opt) *SBAC {
 }
 
 // Allowed is a method that returns true if the principal is allowed to perform the action on the user.
-func (s *SBAC) Allowed(ctx context.Context, principal authz.Principal, object authz.Object, action authz.Action) (bool, error) {
+func (s *SBAC) Allowed(ctx context.Context, principal, object, action string) (bool, error) {
 	var allowed int64
 
 	for _, check := range s.checks {
@@ -300,9 +300,9 @@ func Check(api huma.API, checker authz.Checker, action, site string) func(ctx hu
 			return
 		}
 
-		principal := authz.Principal(email)
-		object := authz.Object(site)
-		action := authz.Action(action)
+		principal := email
+		object := site
+		action := action
 
 		allowed, err := checker.Allowed(ctx.Context(), principal, object, action)
 		if err != nil {

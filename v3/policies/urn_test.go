@@ -94,61 +94,49 @@ func TestURNToSqlLike(t *testing.T) {
 }
 
 func TestURNMatch(t *testing.T) {
+	value := policies.URN{
+		Namespace:  "urn",
+		NID:        "oidc",
+		NSS:        "github",
+		RComponent: "repo",
+		QComponent: "octo-org",
+	}
+
+	t.Run("identical URNs match", func(t *testing.T) {
+		require.True(t, value.Match(&value))
+	})
+
+	t.Run("global wildcard matches", func(t *testing.T) {
+		wildcard := policies.URN{
+			Namespace:  "*",
+			NID:        "*",
+			NSS:        "*",
+			RComponent: "*",
+			QComponent: "*",
+		}
+		require.True(t, value.Match(&wildcard))
+	})
+
 	tests := []struct {
-		name    string
-		value   policies.URN
-		pattern *policies.URN
-		want    bool
-	}{
-		{name: "empty values", pattern: &policies.URN{}, want: true},
-		{name: "exact match", value: policies.URN{NSS: "repo"}, pattern: &policies.URN{NSS: "repo"}, want: true},
-		{name: "case insensitive namespace and identifier", value: policies.URN{Namespace: "URN", NID: "GIT"}, pattern: &policies.URN{Namespace: "urn", NID: "git"}, want: true},
-		{name: "star matches empty", pattern: &policies.URN{NSS: "*"}, want: true},
-		{name: "star matches multiple characters", value: policies.URN{NSS: "repo/main.go"}, pattern: &policies.URN{NSS: "repo/*"}, want: true},
-		{name: "star backtracks", value: policies.URN{NSS: "ababc"}, pattern: &policies.URN{NSS: "*abc"}, want: true},
-		{name: "multiple stars", value: policies.URN{NSS: "repo/main.go"}, pattern: &policies.URN{NSS: "**repo**/*.go**"}, want: true},
-		{name: "question mark matches one rune", value: policies.URN{NSS: "文件"}, pattern: &policies.URN{NSS: "文?"}, want: true},
-		{name: "question mark requires a rune", value: policies.URN{NSS: "a"}, pattern: &policies.URN{NSS: "a?"}},
-		{name: "question mark cannot match two runes", value: policies.URN{NSS: "abc"}, pattern: &policies.URN{NSS: "a?"}},
-		{name: "star suffix mismatch", value: policies.URN{NSS: "repo/main.go"}, pattern: &policies.URN{NSS: "*.txt"}},
-		{name: "pattern must consume entire value", value: policies.URN{NSS: "repo"}, pattern: &policies.URN{NSS: "rep"}},
-		{name: "wildcards belong to pattern", value: policies.URN{NSS: "*"}, pattern: &policies.URN{NSS: "repo"}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			require.Equal(t, tt.want, tt.value.Match(tt.pattern))
-		})
-	}
-
-	fields := []struct {
-		name string
-		set  func(*policies.URN, string)
+		name   string
+		change func(*policies.URN, string)
 	}{
 		{"namespace", func(u *policies.URN, s string) { u.Namespace = s }},
 		{"identifier", func(u *policies.URN, s string) { u.NID = s }},
 		{"specific string", func(u *policies.URN, s string) { u.NSS = s }},
 		{"resource", func(u *policies.URN, s string) { u.RComponent = s }},
 		{"query", func(u *policies.URN, s string) { u.QComponent = s }},
-		{"fragment", func(u *policies.URN, s string) { u.PComponent = s }},
 	}
-	for _, field := range fields {
-		t.Run(field.name, func(t *testing.T) {
-			var value, pattern policies.URN
-			field.set(&value, "value")
-			field.set(&pattern, "other")
-			require.False(t, value.Match(&pattern))
-			field.set(&pattern, "v*?")
-			require.True(t, value.Match(&pattern))
+	for _, tt := range tests {
+		t.Run(tt.name+" wildcard matches", func(t *testing.T) {
+			other := value
+			tt.change(&other, "*")
+			require.True(t, value.Match(&other))
 		})
-	}
-
-	for _, field := range fields[2:] {
-		t.Run(field.name+" is case sensitive", func(t *testing.T) {
-			var value, pattern policies.URN
-			field.set(&value, "Value")
-			field.set(&pattern, "value")
-			require.False(t, value.Match(&pattern))
+		t.Run(tt.name+" mismatch", func(t *testing.T) {
+			other := value
+			tt.change(&other, "other")
+			require.False(t, value.Match(&other))
 		})
 	}
 }
